@@ -50,6 +50,7 @@ colab = [
     "phonemizer-fork",
     "espeakng-loader",
     "soundfile",
+    "scipy",
     "faster-whisper>=1.0",
     "tqdm",
     "ipywidgets",

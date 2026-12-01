@@ -254,3 +254,33 @@ sumiu.
 Decisao: trocar `self._pipe.enable_vae_slicing()` por
 `self._pipe.vae.enable_slicing()` em `sdxl_backend.py`, chamando o metodo
 direto no VAE em vez do atalho do pipeline.
+
+## 15. captions.py: faster-whisper quebrado com qualquer `av` novo (`metadata_errors` removido)
+
+Apos corrigir o SDXL (secao 14), a Celula 3 avancou ate a etapa de
+legendas e falhou com `TypeError: open() got an unexpected keyword
+argument 'metadata_errors'`, dentro de `faster_whisper/audio.py`
+(`decode_audio`), que chama `av.open(path, mode="r",
+metadata_errors="ignore")`.
+
+Testado ao vivo: o pacote `av` 19.0.2 (o que o pip resolve por padrao,
+unica wheel manylinux cp313 na epoca) nao tem mais esse kwarg. Tentei
+downgrade para `av==18.1.1` (ainda com wheel `cp311-abi3`, compativel) --
+o erro persiste identico, entao a remocao e mais antiga do que essa
+versao. Versoes mais antigas o suficiente para talvez ainda ter o kwarg
+(ex.: 14.x) nao tem wheel pre-compilada para Python 3.13 (seria preciso
+compilar do source, o que falha no Colab sem toolchain completa) --
+perseguir a versao exata de `av` que ainda aceita `metadata_errors` E tem
+wheel cp313 nao e um caminho confiavel.
+
+Decisao: nao depender do caminho de decodificacao de audio do
+faster-whisper (`decode_audio`, baseado em PyAV) de jeito nenhum.
+`WhisperModel.transcribe()` so chama `decode_audio()` quando o argumento
+`audio` NAO e um `np.ndarray` -- se receber o array ja pronto, pula esse
+codigo inteiro. `captions.py` agora le o .wav com `soundfile` (ja uma
+dependencia), reamostra para 16kHz (a taxa que o feature extractor do
+Whisper espera; `scipy.signal.resample_poly`, nova dependencia leve) e
+passa o array direto para `transcribe()`. Isso elimina a dependencia
+funcional de `av` por completo (ele continua instalado, como dependencia
+transitiva do faster-whisper/ctranslate2, so nao e mais chamado pelo
+nosso codigo).

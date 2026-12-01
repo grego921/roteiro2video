@@ -27,10 +27,31 @@ def transcribe_with_timestamps(
     Doc: https://github.com/SYSTRAN/faster-whisper -- word_timestamps=True e
     passado para transcribe(), nao para o construtor de WhisperModel.
     """
+    import numpy as np
+    import soundfile as sf
     from faster_whisper import WhisperModel  # import tardio
+    from scipy.signal import resample_poly
+
+    # faster-whisper so chama decode_audio() (que usa av.open(..., *
+    # metadata_errors="ignore")) quando `audio` NAO e um np.ndarray. Em
+    # versoes recentes do pacote `av` (>=16, testado ate 19.0.2) esse kwarg
+    # foi removido -- TypeError: open() got an unexpected keyword argument
+    # 'metadata_errors' -- ver DECISIONS.md. Decodificamos o audio nos
+    # mesmos (soundfile, ja uma dependencia) e passamos o array pronto,
+    # reamostrado para os 16kHz que o feature extractor do Whisper espera,
+    # para nunca exercitar esse caminho quebrado.
+    data, sample_rate = sf.read(str(audio_path), dtype="float32", always_2d=False)
+    if data.ndim > 1:
+        data = data.mean(axis=1)
+    target_sr = 16000
+    if sample_rate != target_sr:
+        from math import gcd
+
+        g = gcd(sample_rate, target_sr)
+        data = resample_poly(data, target_sr // g, sample_rate // g).astype(np.float32)
 
     model = WhisperModel(model_size, device=device, compute_type=compute_type)
-    segments, _info = model.transcribe(str(audio_path), word_timestamps=True)
+    segments, _info = model.transcribe(data, word_timestamps=True)
     words: list[Word] = []
     for segment in segments:
         for w in segment.words or []:
