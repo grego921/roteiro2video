@@ -305,3 +305,16 @@ rapido o bastante para nao valer a pena perseguir qual combinacao exata
 de `torch`/`ctranslate2`/CUDA teria libs compativeis -- e essa
 combinacao pode mudar a qualquer momento conforme o Colab atualiza a
 imagem padrao.
+
+## 17. Removido o suporte a Google Drive do notebook (pedido do usuario)
+
+O usuario pediu explicitamente para tirar a opcao de usar o Google Drive
+do notebook, ja que nunca vai usa-la: "tire a opcao de usar o google
+drive pois nao farei uso dele". A opcao `usar_drive_para_salvar` (e o
+`drive.mount()` condicional que ela controlava) foi removida por
+completo da Celula 2 -- o armazenamento agora e incondicionalmente o
+disco temporario do Colab (`/content/roteiro2video_output`). As Celulas
+3 e 4 agora sempre chamam `files.download()` no video final (antes so
+baixava se a opcao do Drive estivesse desmarcada). A Celula 2 tambem
+passou a imprimir um resumo da configuracao usada no video (aspect
+ratio, voz, fps, legendas, musica) junto com o caminho do projeto.
