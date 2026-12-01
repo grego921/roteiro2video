@@ -154,3 +154,38 @@ cada cena. Isso assume que a narracao enviada segue o roteiro de perto (sem
 grandes improvisos); roteiros muito diferentes do audio podem gerar cortes
 levemente errados. Nao foi implementado um alinhamento fonetico/semantico
 mais sofisticado (ex.: forced alignment), por estar fora do escopo da Fase 1.
+
+## 12. chatterbox-tts fora do install padrao (conflito real de versao, achado testando no Colab)
+
+Testando de verdade no Colab (Python 3.13), `pip install -e ".[colab]"`
+com `chatterbox-tts` junto deu um conflito de resolucao de dependencias
+sem solucao possivel dentro do mesmo ambiente:
+
+- `chatterbox-tts==0.1.7` trava **varias** dependencias em versoes EXATAS:
+  `torch==2.6.0`, `transformers==5.2.0`, `diffusers==0.29.0`,
+  `safetensors==0.5.3`, `librosa==0.11.0`, `conformer==0.3.2`,
+  `pykakasi==2.3.0`, `gradio==6.8.0`, entre outras.
+- `diffusers==0.29.0` e INCOMPATIVEL com `diffusers>=0.31`, que o projeto
+  exige para o `FluxPipeline` (perfil A100) existir -- `FluxPipeline` so
+  foi adicionado ao diffusers na versao 0.30. Instalar chatterbox-tts
+  junto do resto do stack quebraria FLUX (e, por tabela, bloquearia o
+  modo `kokoro` padrao para QUALQUER usuario, ja que o pip aborta a
+  resolucao inteira ao encontrar esse conflito -- isso foi o que
+  realmente aconteceu ao rodar a Celula 1 pela primeira vez no Colab).
+
+Decisao: `chatterbox-tts` saiu do extra `colab` do `pyproject.toml` e
+virou um extra separado (`clone`), nao instalado por padrao. O notebook
+(`tts.mode == "clone"`, Celula 3) instala sob demanda com
+`pip install --no-deps chatterbox-tts`, assumindo o risco de rodar com
+`diffusers`/`transformers` mais novos do que o pacote foi testado -- pode
+falhar em tempo de execucao (nao so na instalacao) se o chatterbox-tts
+usar alguma API interna que mudou entre as versoes. Se isso acontecer,
+a alternativa seria rodar a clonagem de voz num Colab **separado**, numa
+celula que instala SO chatterbox-tts (com suas versoes exatas) e nao usa
+SDXL/FLUX naquela mesma sessao.
+
+**Isso so foi descoberto rodando de verdade no Colab** -- os testes deste
+repositorio usam backends falsos e nao instalam nenhuma dependencia
+pesada, entao esse tipo de conflito de resolucao do pip nunca apareceria
+neles. Ver tambem as secoes 1, 9 e 10, que documentam outros problemas
+encontrados do mesmo jeito (so na execucao real).

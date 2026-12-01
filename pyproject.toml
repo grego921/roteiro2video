@@ -40,10 +40,21 @@ colab = [
     # aqui tambem para o pip usar esta fonte em vez de tentar o PyPI.
     "misaki @ git+https://github.com/hexgrad/misaki.git",
     "soundfile",
-    "chatterbox-tts",
     "faster-whisper>=1.0",
     "tqdm",
     "ipywidgets",
+]
+# chatterbox-tts (clonagem de voz) fica FORA do extra "colab": a versao
+# publicada trava varias dependencias em versoes EXATAS (torch==2.6.0,
+# transformers==5.2.0, diffusers==0.29.0, safetensors==0.5.3, ...) que
+# colidem com diffusers>=0.31 (exigido pelo FluxPipeline, perfil A100) e
+# com o resto do stack. Instalar isso junto quebraria o modo "kokoro" (voz
+# padrao) para todo mundo, mesmo quem nunca usa clonagem -- ver
+# DECISIONS.md. Quem precisar de voice.mode="clone" instala separado
+# (`pip install chatterbox-tts --no-deps`, assumindo o risco de usar
+# diffusers/transformers mais novos do que o pacote foi testado).
+clone = [
+    "chatterbox-tts",
 ]
 dev = [
     "pytest>=8.0",
