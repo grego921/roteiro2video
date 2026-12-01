@@ -10,7 +10,12 @@ readme = "README.md"
 requires-python = ">=3.10"
 license = { text = "MIT" }
 dependencies = [
-    "numpy>=1.24",
+    # Piso em 2.0 (nao so 1.24): no Python 3.13, o pip tenta compilar
+    # releases 1.x antigos do PyPI que nao tem wheel pronta para 3.13 (ex.:
+    # numpy 1.25.2, puxado ao resolver chatterbox-tts/misaki[en] juntos) e
+    # a compilacao falha no Colab (sem toolchain completa). Fixar o piso em
+    # 2.0 (que ja tem wheel manylinux para cp313) evita esse backtracking.
+    "numpy>=2.0",
     "pillow>=10.0",
 ]
 
