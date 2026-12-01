@@ -24,7 +24,11 @@ colab = [
     "transformers>=4.46",
     "accelerate>=1.0",
     "safetensors",
-    "kokoro>=0.9.4",
+    # O release 0.9.4 do PyPI trava "Requires-Python <3.13" (desatualizado
+    # pela propria kokoro); o Colab atual roda Python 3.13, o que faz o pip
+    # recusar qualquer versao do PyPI. O cap ja foi relaxado no repositorio
+    # (branch main), entao instalamos direto do GitHub -- ver DECISIONS.md.
+    "kokoro @ git+https://github.com/hexgrad/kokoro.git",
     "soundfile",
     "chatterbox-tts",
     "faster-whisper>=1.0",
