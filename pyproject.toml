@@ -1,0 +1,42 @@
+[build-system]
+requires = ["setuptools>=68", "wheel"]
+build-backend = "setuptools.build_meta"
+
+[project]
+name = "roteiro2video"
+version = "0.1.0"
+description = "Roteiro em texto -> video (mp4) com imagens de IA, narracao, legendas e musica opcional."
+readme = "README.md"
+requires-python = ">=3.10"
+license = { text = "MIT" }
+dependencies = [
+    "numpy>=1.24",
+    "pillow>=10.0",
+]
+
+[project.optional-dependencies]
+# Dependencias pesadas, usadas apenas no Colab (GPU). O core (pipeline, scenes,
+# manifest, config) nao depende de nenhuma delas, para permitir rodar os testes
+# com backends falsos em qualquer maquina, sem GPU.
+colab = [
+    "torch",
+    "diffusers>=0.31",
+    "transformers>=4.46",
+    "accelerate>=1.0",
+    "safetensors",
+    "kokoro>=0.9.4",
+    "soundfile",
+    "chatterbox-tts",
+    "faster-whisper>=1.0",
+    "tqdm",
+    "ipywidgets",
+]
+dev = [
+    "pytest>=8.0",
+]
+
+[tool.setuptools.packages.find]
+where = ["src"]
+
+[tool.pytest.ini_options]
+testpaths = ["tests"]

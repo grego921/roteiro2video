@@ -1,0 +1,156 @@
+# Decisoes e divergencias da documentacao
+
+Este arquivo registra onde a implementacao divergiu (ou precisou decidir
+algo nao especificado) em relacao ao briefing original, e por que. Todas as
+APIs externas foram verificadas por busca na documentacao atual antes de
+escrever o codigo de integracao; mesmo assim, como as bibliotecas mudam,
+**reconfirme os pontos abaixo contra o README/HF atual de cada projeto antes
+de rodar em producao**, especialmente se o notebook falhar numa chamada de
+API.
+
+## 1. FLUX na GPU T4 (opcao avancada) -- removida
+
+O briefing original pedia uma opcao avancada de FLUX na T4 usando um
+checkpoint quantizado NF4 em fp16. Na pesquisa, os unicos pacotes NF4
+publicados e documentados para isso (ex.: `sayakpaul/flux.1-dev-nf4-pkg`,
+`diffusers/FLUX.1-dev-bnb-4bit`) sao todos baseados em **FLUX.1-dev**, cuja
+licenca (`flux-1-dev-non-commercial-license`) e explicitamente nao
+comercial -- e o briefing lista FLUX.1-dev como **proibido** por esse
+motivo.
+
+Decisao: a opcao de FLUX na T4 nao foi implementada. O perfil T4
+(`gpu_profiles.T4_PROFILE`) usa somente SDXL (fp16), que ja e a opcao
+primaria da tabela do briefing para essa GPU. `images/flux_backend.py` so
+suporta `black-forest-labs/FLUX.1-schnell` (Apache-2.0) e e usado apenas no
+perfil A100. Se mais tarde surgir um checkpoint NF4 de **schnell**
+devidamente licenciado, `gpu_profiles.py`/`FluxBackend` podem ser estendidos
+para oferecer FLUX como opcao avancada na T4.
+
+## 2. Resolucoes do perfil A100
+
+O briefing so especificou resolucoes para a T4 (1344x768 / 768x1344 /
+1024x1024). Para a A100 (FLUX.1-schnell), escolhemos 1360x768 / 768x1360 /
+1024x1024 -- multiplos de 16 (requisito do FLUX) proximos as resolucoes da
+T4, para manter a mesma proporcao visual entre os dois perfis. Ajuste
+`gpu_profiles.A100_PROFILE.resolutions` se quiser outra resolucao.
+
+## 3. LLM opcional de apoio (prompts de imagem)
+
+Usamos `Qwen/Qwen2.5-0.5B-Instruct` como default em `llm.py`. Os tamanhos
+0.5B/1.5B/7B/14B/32B da familia Qwen2.5 sao Apache-2.0; o tamanho **3B** usa
+a "Qwen Research License" (uso nao comercial) e por isso **nao** foi
+escolhido como default. Se trocar de modelo, confirme a licenca do tamanho
+especifico antes de usar.
+
+## 4. Vozes pt-BR do Kokoro
+
+Nao foi possivel abrir o `VOICES.md` oficial do `hexgrad/Kokoro-82M`
+diretamente durante a pesquisa; a existencia de `pf_dora` (feminina),
+`pm_alex` e `pm_santa` (masculinas) como vozes brasileiras foi confirmada
+por fontes secundarias (espelhos no Hugging Face, paginas de catalogo de
+vozes). O briefing ja cita exatamente essas tres, e a pesquisa nao encontrou
+nada contradizendo isso. Recomendacao: na primeira execucao real no Colab,
+rode `KPipeline(lang_code="p")` e confira a lista de vozes suportada pela
+versao instalada antes de depender de um `voice_id` especifico em produção.
+
+## 5. Chatterbox Multilingual: caminho de import e API
+
+A pesquisa indica import de `chatterbox.mtl_tts.ChatterboxMultilingualTTS`,
+com `.from_pretrained(device=...)` e `.generate(texto, language_id=...,
+audio_prompt_path=...)`, sample rate em `model.sr`. O README oficial
+(`resemble-ai/chatterbox`) tambem menciona um parametro `t3_model` (V2 vs
+V3) que nao foi exposto em `ChatterboxBackend` -- se a versao instalada
+exigir esse parametro explicitamente, adicione-o em
+`tts/chatterbox_backend.py`.
+
+## 6. faster-whisper: `word_timestamps`
+
+Confirmado: `word_timestamps=True` e passado para `WhisperModel.transcribe()`,
+nao para o construtor de `WhisperModel`. `captions.py` segue esse padrao.
+
+## 7. Grafo de filtros do FFmpeg (Ken Burns + crossfade + audio)
+
+Nao existe uma unica fonte canonica que combine `zoompan` (Ken Burns) +
+`xfade` (crossfade) + concatenacao de audio + mixagem de musica num unico
+`filter_complex` para N imagens -- `assemble.py` foi escrito combinando os
+filtros documentados individualmente (wiki do FFmpeg para `xfade` e
+`zoompan`), com a seguinte escolha de design, derivada e verificada por
+calculo (nao copiada de um tutorial):
+
+- Cada clipe de imagem, **exceto o ultimo**, e renderizado com
+  `crossfade_seconds` extras no final (`_rendered_clip_durations()`); esse
+  tempo extra alimenta a transicao com o proximo clipe, em vez de ser
+  "roubado" do tempo de tela da cena.
+- Por telescopagem dos `xfade` sucessivos, isso faz a duracao final do
+  video bater exatamente com a soma das duracoes das cenas -- a mesma
+  duracao da narracao concatenada (concat simples, sem overlap). Sem esse
+  ajuste, o video (encurtado pelos crossfades) e o audio (concatenado sem
+  encurtar) ficariam dessincronizados ao final.
+- A primeira versao deste calculo (sem o preenchimento extra) foi escrita,
+  verificada manualmente por simulacao e descartada por produzir exatamente
+  esse descompasso; o `test_assemble.py` cobre a duracao total esperada.
+
+Este repositorio foi desenvolvido numa maquina sem GPU e, no inicio, sem
+FFmpeg instalado -- os testes que dependem dele (`test_assemble.py`,
+`test_e2e.py`) tem um marcador (`@requires_ffmpeg`) que os pula
+automaticamente se `ffmpeg`/`ffprobe` nao estiverem no PATH. Depois, um
+build real do FFmpeg foi baixado so para rodar esses testes de verdade, o
+que revelou um bug real no `zoompan` -- ver secao 10.
+
+## 8. `JobSpec` com `dataclasses`, nao `pydantic`
+
+O briefing permitia dataclass ou pydantic. Optamos por `dataclasses` da
+stdlib (com `to_dict`/`from_dict`/`save`/`load` escritos a mao) para manter
+o nucleo do pipeline sem nenhuma dependencia externa alem de `numpy` e
+`pillow` -- o que facilita rodar os testes com backends falsos em qualquer
+maquina, sem instalar nada pesado.
+
+## 9. Resolucao de geracao vs. resolucao de exportacao (pedido depois do primeiro briefing)
+
+Pediram explicitamente que o video final pudesse ser exportado em dois
+formatos de distribuicao: vertical estilo TikTok e YouTube em 1280x720.
+Isso e DIFERENTE da resolucao de geracao de imagem da tabela original
+(1344x768 etc. na T4) -- aquela e otimizada para o modelo/GPU, nao para
+distribuicao final.
+
+Decisao: `JobSpec` agora separa as duas explicitamente --
+`image_resolution` (geracao, opcional) e `video.width/height` (exportacao
+final, opcional). Quando `video.width/height` nao e definido,
+`JobSpec.export_resolution()` usa `config.EXPORT_RESOLUTIONS[aspect_ratio]`:
+`16:9` -> 1280x720 (YouTube), `9:16` -> 1080x1920 (TikTok/Reels/Shorts),
+`1:1` -> 1080x1080. Quando `image_resolution` nao e definido,
+`JobSpec.generation_resolution()` cai de volta para a mesma resolucao de
+exportacao (comportamento antigo, mantido para nao quebrar quem ja usava
+`job.video.width/height` sozinho). O notebook preenche as duas a partir do
+`aspect_ratio` escolhido: `image_resolution` vem do perfil de GPU,
+`video.width/height` vem de `EXPORT_RESOLUTIONS`. A montagem com FFmpeg ja
+reescala a imagem gerada para o tamanho final, entao as duas resolucoes
+podem divergir livremente (e na pratica quase sempre divergem).
+
+## 10. Bug real do zoompan: `d` e por FRAME DE ENTRADA, nao total
+
+Verificado na pratica (ver secao 7 acima, depois de baixar um build real do
+FFmpeg para testar): a primeira versao de `assemble.py` usava
+`-loop 1 -t {duracao} -i imagem.png` como entrada de cada clipe. Isso faz o
+ffmpeg decodificar dezenas de frames de entrada IDENTICOS (a ~25fps padrao)
+durante `duracao` segundos. O parametro `d` do `zoompan` e "frames de saida
+por frame de ENTRADA" -- com dezenas de frames de entrada identicos, cada
+um gera `d` frames de saida, inflando a duracao em dezenas de vezes (um
+clipe de 2.5s virou ~160s; o video de 3 cenas inteiro foi de ~6s esperados
+para 104s reais). Corrigido usando `-loop 1 -framerate 1 -t 1` (garante
+exatamente 1 frame de entrada) e controlando a duracao real so pelo filtro
+(`zoompan`'s `d` ou, sem Ken Burns, `loop=loop=-1:size=1,trim=duration=X`).
+Confirmado com `ffprobe` no clipe isolado e no pipeline de ponta a ponta
+(25 testes, incluindo os 5 que dependem de FFmpeg, passando com um build
+GPL real equivalente ao que o Colab instala).
+
+## 11. Alinhamento de audio enviado pelo usuario (`voice.mode="uploaded"`)
+
+O briefing pede para "alinhar o texto das cenas ao audio". A implementacao
+(`tts/uploaded.py`) faz isso de forma simples: transcreve o audio inteiro
+com `word_timestamps=True` e distribui as palavras transcritas
+sequencialmente pelas cenas, na mesma contagem de palavras do roteiro de
+cada cena. Isso assume que a narracao enviada segue o roteiro de perto (sem
+grandes improvisos); roteiros muito diferentes do audio podem gerar cortes
+levemente errados. Nao foi implementado um alinhamento fonetico/semantico
+mais sofisticado (ex.: forced alignment), por estar fora do escopo da Fase 1.
