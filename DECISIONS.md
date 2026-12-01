@@ -189,3 +189,32 @@ repositorio usam backends falsos e nao instalam nenhuma dependencia
 pesada, entao esse tipo de conflito de resolucao do pip nunca apareceria
 neles. Ver tambem as secoes 1, 9 e 10, que documentam outros problemas
 encontrados do mesmo jeito (so na execucao real).
+
+## 13. kokoro/misaki: instalados --no-deps (spacy quebra o build no Colab)
+
+`kokoro` e `misaki` ja eram instalados direto do GitHub (nao do PyPI) por
+causa do cap `Requires-Python <3.13`, desatualizado nos dois pacotes (ver
+secao 4, sobre as vozes, onde isso e mencionado de passagem). Mesmo
+instalando do GitHub, o pip ainda falhava: o `pyproject.toml` do kokoro
+exige `misaki[en]>=0.9.4`, e o extra `en` do misaki traz `spacy` +
+`spacy-curated-transformers` (alem de `phonemizer-fork`,
+`espeakng-loader`, `num2words`). No Python 3.13 do Colab, `pip install`
+desses pacotes falhava com `installing build dependencies for spacy did
+not run successfully` (exit code 1, sem mais detalhes no output).
+
+Como a voz padrao deste projeto e em portugues (`lang_code="p"`), o G2P em
+ingles do misaki (que depende de spacy) nunca chega a ser usado em tempo
+de execucao -- so e puxado porque e uma dependencia *declarada* do
+kokoro, independente do idioma escolhido.
+
+Decisao: `kokoro` e `misaki` sao instalados com `pip install --no-deps`
+direto do GitHub (Celula 1), pulando o extra `[en]` do misaki por
+completo. Os deps REAIS que os dois precisam em tempo de execucao
+(`huggingface_hub`, `loguru`, `numpy`, `torch`, `transformers` para o
+kokoro; `addict`, `regex` para o misaki) foram movidos para o
+`pyproject.toml` deste projeto, para serem resolvidos normalmente junto
+com o resto do stack. Isso nao foi testado com `voice_mode` em outro
+idioma que nao portugues -- se kokoro precisar de fato do G2P em ingles
+(`lang_code="a"`/`"b"`) em algum caso de uso futuro, `misaki[en]` (com
+spacy) precisaria ser instalado separadamente, e provavelmente esbarraria
+no mesmo problema de build no Python 3.13.

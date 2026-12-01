@@ -29,16 +29,20 @@ colab = [
     "transformers>=4.46",
     "accelerate>=1.0",
     "safetensors",
-    # O release 0.9.4 do PyPI trava "Requires-Python <3.13" (desatualizado
-    # pela propria kokoro); o Colab atual roda Python 3.13, o que faz o pip
-    # recusar qualquer versao do PyPI. O cap ja foi relaxado no repositorio
-    # (branch main), entao instalamos direto do GitHub -- ver DECISIONS.md.
-    "kokoro @ git+https://github.com/hexgrad/kokoro.git",
-    # misaki e dependencia (G2P) do kokoro e tem o MESMO problema: nenhum
-    # release no PyPI (nem o "misaki-fork") suporta Python 3.13 ainda,
-    # mas o pyproject.toml do repositorio ja permite "<3.14". Declarado
-    # aqui tambem para o pip usar esta fonte em vez de tentar o PyPI.
-    "misaki @ git+https://github.com/hexgrad/misaki.git",
+    # kokoro e misaki (G2P) NAO entram aqui como dependencia declarada:
+    # nenhum release de nenhum dos dois no PyPI suporta Python 3.13 ainda
+    # (o cap "<3.13" ja foi relaxado no repositorio de cada um, so nao foi
+    # publicado), e o proprio kokoro exige "misaki[en]>=0.9.4" -- o extra
+    # "en" traz spacy/spacy-curated-transformers, que falham ao compilar
+    # no Python 3.13 do Colab. Como a voz padrao deste projeto e em
+    # portugues (lang_code="p"), esse G2P em ingles nem e usado. Por isso
+    # kokoro e misaki sao instalados --no-deps direto do GitHub (ver
+    # notebook, Celula 1) e so os deps REAIS de cada um (abaixo) entram
+    # aqui -- ver DECISIONS.md.
+    "huggingface_hub",
+    "loguru",
+    "addict",
+    "regex",
     "soundfile",
     "faster-whisper>=1.0",
     "tqdm",
