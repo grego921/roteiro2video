@@ -29,7 +29,10 @@ class SDXLBackend(ImageBackend):
         self._pipe = StableDiffusionXLPipeline.from_pretrained(
             model_id, torch_dtype=torch.float16, variant="fp16", use_safetensors=True
         ).to("cuda")
-        self._pipe.enable_vae_slicing()
+        # pipe.enable_vae_slicing() nao existe mais no diffusers>=0.32
+        # (StableDiffusionXLPipeline perdeu esse atalho) -- chamar direto
+        # no VAE, que sempre implementa enable_slicing()/disable_slicing().
+        self._pipe.vae.enable_slicing()
         if lora_path:
             self._pipe.load_lora_weights(lora_path)
         self.num_inference_steps = num_inference_steps

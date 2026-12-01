@@ -234,3 +234,23 @@ projeto -- `huggingface_hub`, `loguru` (kokoro); `addict`, `regex`,
 o resto do stack, sem o `spacy-curated-transformers` que causava o
 retrocesso. Confirmado ao vivo: `import kokoro` e
 `KPipeline(lang_code="p")` funcionam com essa combinacao.
+
+## 14. SDXLBackend: `pipe.enable_vae_slicing()` nao existe no diffusers 0.42.1 (achado testando no Colab)
+
+Ao rodar a Celula 3 de verdade pela primeira vez (T4, SDXL), o construtor
+de `SDXLBackend` falhou com `AttributeError: 'StableDiffusionXLPipeline'
+object has no attribute 'enable_vae_slicing'` -- logo apos o modelo
+`stabilityai/stable-diffusion-xl-base-1.0` terminar de baixar (7.11GB) e
+carregar na GPU.
+
+Confirmado ao vivo (instanciando o mesmo pipeline isoladamente numa
+celula de diagnostico): no diffusers 0.42.1, `StableDiffusionXLPipeline`
+perdeu o atalho de conveniencia `enable_vae_slicing()`/`enable_vae_tiling()`
+que pipelines mais antigos do diffusers expunham. O VAE (`pipe.vae`, um
+`AutoencoderKL`) continua implementando `enable_slicing()`/
+`disable_slicing()` normalmente -- so o atalho no nivel do pipeline e que
+sumiu.
+
+Decisao: trocar `self._pipe.enable_vae_slicing()` por
+`self._pipe.vae.enable_slicing()` em `sdxl_backend.py`, chamando o metodo
+direto no VAE em vez do atalho do pipeline.
