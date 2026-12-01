@@ -29,6 +29,11 @@ colab = [
     # recusar qualquer versao do PyPI. O cap ja foi relaxado no repositorio
     # (branch main), entao instalamos direto do GitHub -- ver DECISIONS.md.
     "kokoro @ git+https://github.com/hexgrad/kokoro.git",
+    # misaki e dependencia (G2P) do kokoro e tem o MESMO problema: nenhum
+    # release no PyPI (nem o "misaki-fork") suporta Python 3.13 ainda,
+    # mas o pyproject.toml do repositorio ja permite "<3.14". Declarado
+    # aqui tambem para o pip usar esta fonte em vez de tentar o PyPI.
+    "misaki @ git+https://github.com/hexgrad/misaki.git",
     "soundfile",
     "chatterbox-tts",
     "faster-whisper>=1.0",
