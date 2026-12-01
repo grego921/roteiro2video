@@ -190,31 +190,47 @@ pesada, entao esse tipo de conflito de resolucao do pip nunca apareceria
 neles. Ver tambem as secoes 1, 9 e 10, que documentam outros problemas
 encontrados do mesmo jeito (so na execucao real).
 
-## 13. kokoro/misaki: instalados --no-deps (spacy quebra o build no Colab)
+## 13. kokoro/misaki: instalados --no-deps (o extra `misaki[en]` forca um spacy pre-release)
 
 `kokoro` e `misaki` ja eram instalados direto do GitHub (nao do PyPI) por
 causa do cap `Requires-Python <3.13`, desatualizado nos dois pacotes (ver
 secao 4, sobre as vozes, onde isso e mencionado de passagem). Mesmo
 instalando do GitHub, o pip ainda falhava: o `pyproject.toml` do kokoro
-exige `misaki[en]>=0.9.4`, e o extra `en` do misaki traz `spacy` +
-`spacy-curated-transformers` (alem de `phonemizer-fork`,
-`espeakng-loader`, `num2words`). No Python 3.13 do Colab, `pip install`
-desses pacotes falhava com `installing build dependencies for spacy did
-not run successfully` (exit code 1, sem mais detalhes no output).
+exige `misaki[en]>=0.9.4`, e o extra `en` do misaki traz
+`spacy-curated-transformers` junto com `spacy`.
+
+**Investigado ao vivo no Colab** (instalando pacotes isoladamente numa
+celula de diagnostico, em vez de so ler a mensagem de erro): `spacy`
+sozinho (3.8.18) instala sem problema no Python 3.13 -- tem wheel
+manylinux para `cp313`, e todas as suas dependencias tambem (as que
+pareciam nao ter wheel, como `srsly`/`wasabi`/`catalogue`/`typer`, sao
+pacotes puramente Python, com wheel `py3-none-any`, entao funcionam em
+qualquer versao). O problema real e que `spacy-curated-transformers`
+(parte do extra `[en]`) tem um requisito de versao que faz o resolvedor do
+pip **retroceder ate um pre-release do spacy** (`spacy==4.0.0.dev3`) para
+tentar satisfazer os dois ao mesmo tempo -- e esse pre-release so tem
+`.tar.gz` (sem wheel), e sua compilacao falha (`installing build
+dependencies for spacy did not run successfully`, exit code 1, sem mais
+detalhes no output -- essa falta de detalhe foi o que escondeu a causa
+real por mais tempo).
 
 Como a voz padrao deste projeto e em portugues (`lang_code="p"`), o G2P em
-ingles do misaki (que depende de spacy) nunca chega a ser usado em tempo
-de execucao -- so e puxado porque e uma dependencia *declarada* do
-kokoro, independente do idioma escolhido.
+ingles de verdade (a parte que *usa* spacy para analise linguistica) nunca
+chega a ser exercitado em tempo de execucao. O problema e que
+`misaki/__init__.py` importa os submodulos `en` e `espeak`
+incondicionalmente (nao sob demanda por idioma), entao so o *import* de
+`misaki` ja exige que `spacy`, `num2words`, `phonemizer-fork` (pacote que
+fornece o modulo `phonemizer`) e `espeakng-loader` estejam instalados --
+mesmo que o codigo deles nunca rode de fato para portugues.
 
 Decisao: `kokoro` e `misaki` sao instalados com `pip install --no-deps`
-direto do GitHub (Celula 1), pulando o extra `[en]` do misaki por
-completo. Os deps REAIS que os dois precisam em tempo de execucao
-(`huggingface_hub`, `loguru`, `numpy`, `torch`, `transformers` para o
-kokoro; `addict`, `regex` para o misaki) foram movidos para o
-`pyproject.toml` deste projeto, para serem resolvidos normalmente junto
-com o resto do stack. Isso nao foi testado com `voice_mode` em outro
-idioma que nao portugues -- se kokoro precisar de fato do G2P em ingles
-(`lang_code="a"`/`"b"`) em algum caso de uso futuro, `misaki[en]` (com
-spacy) precisaria ser instalado separadamente, e provavelmente esbarraria
-no mesmo problema de build no Python 3.13.
+direto do GitHub (Celula 1), pulando o extra `[en]` do misaki (e portanto
+`spacy-curated-transformers`) por completo. Os deps REAIS que os dois
+precisam para serem **importados** (nao so para o G2P em ingles de
+verdade funcionar) foram declarados diretamente no `pyproject.toml` deste
+projeto -- `huggingface_hub`, `loguru` (kokoro); `addict`, `regex`,
+`spacy` (plano, sem extras), `num2words`, `phonemizer-fork`,
+`espeakng-loader` (misaki) -- para serem resolvidos normalmente junto com
+o resto do stack, sem o `spacy-curated-transformers` que causava o
+retrocesso. Confirmado ao vivo: `import kokoro` e
+`KPipeline(lang_code="p")` funcionam com essa combinacao.

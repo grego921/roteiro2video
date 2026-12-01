@@ -32,17 +32,23 @@ colab = [
     # kokoro e misaki (G2P) NAO entram aqui como dependencia declarada:
     # nenhum release de nenhum dos dois no PyPI suporta Python 3.13 ainda
     # (o cap "<3.13" ja foi relaxado no repositorio de cada um, so nao foi
-    # publicado), e o proprio kokoro exige "misaki[en]>=0.9.4" -- o extra
-    # "en" traz spacy/spacy-curated-transformers, que falham ao compilar
-    # no Python 3.13 do Colab. Como a voz padrao deste projeto e em
-    # portugues (lang_code="p"), esse G2P em ingles nem e usado. Por isso
-    # kokoro e misaki sao instalados --no-deps direto do GitHub (ver
-    # notebook, Celula 1) e so os deps REAIS de cada um (abaixo) entram
-    # aqui -- ver DECISIONS.md.
+    # publicado). Sao instalados --no-deps direto do GitHub (ver notebook,
+    # Celula 1); os deps REAIS que os dois precisam em tempo de execucao
+    # (independente do idioma -- misaki importa seus submodulos "en" e
+    # "espeak" incondicionalmente no __init__, mesmo usando so
+    # lang_code="p") entram aqui abaixo. O extra "misaki[en]>=0.9.4" que o
+    # kokoro normalmente exigiria NAO e usado: ele traz
+    # spacy-curated-transformers, que forca o pip a resolver um spacy
+    # pre-release (4.0.0.dev3, so-fonte) em vez do spacy estavel -- ver
+    # DECISIONS.md. O spacy estavel (abaixo) instala sem problema.
     "huggingface_hub",
     "loguru",
     "addict",
     "regex",
+    "spacy",
+    "num2words",
+    "phonemizer-fork",
+    "espeakng-loader",
     "soundfile",
     "faster-whisper>=1.0",
     "tqdm",
