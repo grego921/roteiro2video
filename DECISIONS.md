@@ -284,3 +284,24 @@ passa o array direto para `transcribe()`. Isso elimina a dependencia
 funcional de `av` por completo (ele continua instalado, como dependencia
 transitiva do faster-whisper/ctranslate2, so nao e mais chamado pelo
 nosso codigo).
+
+## 16. captions.py: faster-whisper em CUDA quebra por versao de cuBLAS (`libcublas.so.12`)
+
+Depois de corrigir o `av`/`metadata_errors` (secao 15), a Celula 3 chegou
+a decodificar o audio e chamar `WhisperModel.transcribe()`, e falhou com
+`RuntimeError: Library libcublas.so.12 is not found or cannot be loaded`.
+
+Causa: o `ctranslate2` (backend do faster-whisper) e distribuido com
+binarios pre-compilados contra uma versao especifica da CUDA/cuBLAS
+(cu12). O Colab instalou `torch` com `cu13` (CUDA 13) nesta imagem, entao
+so existe `libcublas.so.13` no sistema -- `device="cuda"` no
+`WhisperModel` falha ao carregar a lib que espera.
+
+Decisao: trocar o default de `device` em `transcribe_with_timestamps` de
+`"cuda"` para `"cpu"` (e `compute_type` de `"float16"` para `"int8"`,
+mais rapido em CPU). A narracao de um video costuma ter poucos segundos a
+poucos minutos de audio; transcrever isso com o modelo "small" em CPU e
+rapido o bastante para nao valer a pena perseguir qual combinacao exata
+de `torch`/`ctranslate2`/CUDA teria libs compativeis -- e essa
+combinacao pode mudar a qualquer momento conforme o Colab atualiza a
+imagem padrao.

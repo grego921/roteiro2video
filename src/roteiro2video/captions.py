@@ -19,13 +19,22 @@ class Word:
 def transcribe_with_timestamps(
     audio_path: str | Path,
     model_size: str = "small",
-    device: str = "cuda",
-    compute_type: str = "float16",
+    device: str = "cpu",
+    compute_type: str = "int8",
 ) -> list[Word]:
     """Transcreve audio_path e retorna a lista de palavras com timestamps.
 
     Doc: https://github.com/SYSTRAN/faster-whisper -- word_timestamps=True e
     passado para transcribe(), nao para o construtor de WhisperModel.
+
+    device="cpu" por padrao: o ctranslate2 (backend do faster-whisper) e
+    distribuido com binarios ligados a uma versao especifica de CUDA/cuBLAS
+    (cu12); no Colab o torch instalado pode trazer uma CUDA mais nova
+    (ex.: cu13), e ai device="cuda" falha com RuntimeError: Library
+    libcublas.so.12 is not found or cannot be loaded -- ver DECISIONS.md.
+    Transcrever a narracao (poucos segundos a poucos minutos de audio) com
+    o modelo "small" e rapido o bastante em CPU para nao valer a pena
+    perseguir a versao exata de CUDA que o ctranslate2 quer.
     """
     import numpy as np
     import soundfile as sf
